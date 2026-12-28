@@ -3,11 +3,11 @@ import {
   CallerAbort,
 } from "../domain/analysisErrorCore.js";
 
-type CommandCancellationExitStatus = 130 | 143;
+type CommandCancellationExitStatus = 129 | 130 | 143;
 
 export interface CommandCancellationHost {
-  on(signal: "SIGINT" | "SIGTERM", listener: () => void): unknown;
-  off(signal: "SIGINT" | "SIGTERM", listener: () => void): unknown;
+  on(signal: "SIGINT" | "SIGTERM" | "SIGHUP", listener: () => void): unknown;
+  off(signal: "SIGINT" | "SIGTERM" | "SIGHUP", listener: () => void): unknown;
   exitCode?: number | string | null | undefined;
 }
 
@@ -20,6 +20,7 @@ export class CommandCancellationScope {
   constructor(private readonly host: CommandCancellationHost = process) {
     host.on("SIGINT", this.#interrupt);
     host.on("SIGTERM", this.#terminate);
+    host.on("SIGHUP", this.#hangup);
   }
 
   get signal(): AbortSignal {
@@ -32,9 +33,10 @@ export class CommandCancellationScope {
 
   readonly #interrupt = () => this.#abort("SIGINT", 130);
   readonly #terminate = () => this.#abort("SIGTERM", 143);
+  readonly #hangup = () => this.#abort("SIGHUP", 129);
 
   #abort(
-    signal: "SIGINT" | "SIGTERM",
+    signal: "SIGINT" | "SIGTERM" | "SIGHUP",
     status: CommandCancellationExitStatus,
   ): void {
     this.#exitStatus ??= status;
@@ -52,6 +54,7 @@ export class CommandCancellationScope {
     this.#closed = true;
     this.host.off("SIGINT", this.#interrupt);
     this.host.off("SIGTERM", this.#terminate);
+    this.host.off("SIGHUP", this.#hangup);
     this.finish();
   }
 }

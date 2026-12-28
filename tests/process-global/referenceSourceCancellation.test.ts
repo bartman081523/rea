@@ -12,8 +12,10 @@ import { holdFirstFileRead } from "../support/holdFirstFileRead.js";
 it.each([
   { signal: "SIGINT", exitCode: 130, phase: "read", format: "json" },
   { signal: "SIGTERM", exitCode: 143, phase: "read", format: "json" },
+  { signal: "SIGHUP", exitCode: 129, phase: "read", format: "json" },
   { signal: "SIGINT", exitCode: 130, phase: "final-close", format: "json" },
   { signal: "SIGTERM", exitCode: 143, phase: "final-close", format: "json" },
+  { signal: "SIGHUP", exitCode: 129, phase: "final-close", format: "json" },
   { signal: "SIGINT", exitCode: 130, phase: "read", format: "csv" },
   { signal: "SIGTERM", exitCode: 143, phase: "final-close", format: "tsv" },
 ] as const)(
@@ -52,6 +54,7 @@ it.each([
     const listeners = {
       SIGINT: process.listenerCount("SIGINT"),
       SIGTERM: process.listenerCount("SIGTERM"),
+      SIGHUP: process.listenerCount("SIGHUP"),
     };
     let stdout = "";
     let completed = false;
@@ -109,6 +112,7 @@ it.each([
       expect(process.exitCode).toBe(exitCode);
       expect(process.listenerCount("SIGINT")).toBe(listeners.SIGINT);
       expect(process.listenerCount("SIGTERM")).toBe(listeners.SIGTERM);
+      expect(process.listenerCount("SIGHUP")).toBe(listeners.SIGHUP);
       if (held !== undefined) {
         expect(held.readCount).toBe(1);
         expect(result.details?.diagnostics?.partial).toMatchObject({

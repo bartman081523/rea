@@ -56,6 +56,7 @@ const sessionOwner = () => {
 it.each([
   { trigger: "SIGINT", failedClose: false },
   { trigger: "SIGTERM", failedClose: false },
+  { trigger: "SIGHUP", failedClose: false },
   { trigger: "EOF", failedClose: false },
   { trigger: "SIGINT", failedClose: true },
   { trigger: "CAPACITY", failedClose: true },
@@ -111,6 +112,7 @@ it.each([
       const signal = await initialOpen.reached(pending, "initial target open");
       expect(signals.listenerCount("SIGINT")).toBe(1);
       expect(signals.listenerCount("SIGTERM")).toBe(1);
+      expect(signals.listenerCount("SIGHUP")).toBe(1);
       if (trigger === "EOF") input.end();
       else if (trigger === "CAPACITY")
         input.write(Buffer.alloc(STDIO_DEFAULT_MAX_BUFFER_SIZE + 1));
@@ -138,6 +140,7 @@ it.each([
         await expect.poll(() => signals.listenerCount("SIGINT")).toBe(0);
       } else expect(output).toEqual([]);
       expect(signals.listenerCount("SIGTERM")).toBe(0);
+      expect(signals.listenerCount("SIGHUP")).toBe(0);
     } finally {
       closeFails = false;
       signals.emit("SIGINT");

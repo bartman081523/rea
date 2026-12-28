@@ -703,7 +703,9 @@ export class CallerAbort extends DOMException {
     super(CALLER_ABORT_MESSAGES[kind], "AbortError");
   }
 
-  static forProcessSignal(signal: "SIGINT" | "SIGTERM"): CallerAbort {
+  static forProcessSignal(
+    signal: "SIGINT" | "SIGTERM" | "SIGHUP",
+  ): CallerAbort {
     return new CallerAbort(signal === "SIGINT" ? "interrupt" : "terminate");
   }
 }

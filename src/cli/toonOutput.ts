@@ -55,11 +55,14 @@ export class ToonOutputCleanupFailure extends ProviderCleanupError {
   }
 }
 
-const cancellationStatuses = new WeakMap<AnalysisCancelledError, 130 | 143>();
+const cancellationStatuses = new WeakMap<
+  AnalysisCancelledError,
+  129 | 130 | 143
+>();
 
 export const toonOutputCancellationStatus = (
   cause: unknown,
-): 130 | 143 | undefined => {
+): 129 | 130 | 143 | undefined => {
   const failure =
     cause instanceof ToonOutputCleanupFailure
       ? cause.outputFailure?.cause

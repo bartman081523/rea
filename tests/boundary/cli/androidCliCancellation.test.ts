@@ -10,6 +10,7 @@ import { CallerAbort } from "../../../src/domain/analysisErrorCore.js";
 it.each([
   ["SIGINT", 130, "interrupt"],
   ["SIGTERM", 143, "terminate"],
+  ["SIGHUP", 129, "terminate"],
 ] as const)(
   "awaits cleanup after %s and removes its listeners",
   async (event, expectedExit, expectedKind) => {
@@ -37,6 +38,7 @@ it.each([
     expect(host.exitCode).toBe(expectedExit);
     expect(events.listenerCount("SIGINT")).toBe(0);
     expect(events.listenerCount("SIGTERM")).toBe(0);
+    expect(events.listenerCount("SIGHUP")).toBe(0);
   },
 );
 
@@ -58,27 +60,36 @@ it("leaves the exit code alone on success and removes listeners when execution t
   ).rejects.toThrow("fixture failure");
   expect(events.listenerCount("SIGINT")).toBe(0);
   expect(events.listenerCount("SIGTERM")).toBe(0);
+  expect(events.listenerCount("SIGHUP")).toBe(0);
 });
 
-it("retains signals after operation settlement until its resource close succeeds", () => {
-  const events = new EventEmitter();
-  const host: CommandCancellationHost = {
-    on: events.on.bind(events),
-    off: events.off.bind(events),
-    exitCode: 0,
-  };
-  const scope = new CommandCancellationScope(host);
-  scope.finish();
-  expect(host.exitCode).toBe(0);
-  expect(events.listenerCount("SIGINT")).toBe(1);
-  events.emit("SIGTERM");
-  expect(scope.exitStatus).toBe(143);
-  expect(host.exitCode).toBe(143);
-  events.emit("SIGINT");
-  expect(scope.exitStatus).toBe(143);
-  expect(scope.signal.reason).toMatchObject({ kind: "terminate" });
-  scope.close();
-  scope.close();
-  expect(events.listenerCount("SIGINT")).toBe(0);
-  expect(events.listenerCount("SIGTERM")).toBe(0);
-});
+it.each([
+  ["SIGTERM", 143],
+  ["SIGHUP", 129],
+] as const)(
+  "retains %s after operation settlement until its resource close succeeds",
+  (event, expectedExit) => {
+    const events = new EventEmitter();
+    const host: CommandCancellationHost = {
+      on: events.on.bind(events),
+      off: events.off.bind(events),
+      exitCode: 0,
+    };
+    const scope = new CommandCancellationScope(host);
+    scope.finish();
+    expect(host.exitCode).toBe(0);
+    expect(events.listenerCount("SIGINT")).toBe(1);
+    expect(events.listenerCount("SIGHUP")).toBe(1);
+    events.emit(event);
+    expect(scope.exitStatus).toBe(expectedExit);
+    expect(host.exitCode).toBe(expectedExit);
+    events.emit("SIGINT");
+    expect(scope.exitStatus).toBe(expectedExit);
+    expect(scope.signal.reason).toMatchObject({ kind: "terminate" });
+    scope.close();
+    scope.close();
+    expect(events.listenerCount("SIGINT")).toBe(0);
+    expect(events.listenerCount("SIGTERM")).toBe(0);
+    expect(events.listenerCount("SIGHUP")).toBe(0);
+  },
+);

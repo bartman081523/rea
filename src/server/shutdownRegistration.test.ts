@@ -20,11 +20,14 @@ it("registers only signals for a listener and reports the signal exit status", (
   );
   signals.emit("SIGTERM");
   signals.emit("SIGINT");
-  expect(statuses).toEqual([143, 130]);
+  signals.emit("SIGHUP");
+  expect(statuses).toEqual([143, 130, 129]);
   unregister();
   signals.emit("SIGTERM");
-  expect(statuses).toEqual([143, 130]);
+  signals.emit("SIGHUP");
+  expect(statuses).toEqual([143, 130, 129]);
   expect(signals.listenerCount("SIGTERM")).toBe(0);
+  expect(signals.listenerCount("SIGHUP")).toBe(0);
 });
 
 it("names the signal that fired, passes none for stdin, and ignores stdin when the events omit it", () => {
@@ -129,6 +132,11 @@ it("latches the first startup signal, exits at once on a second, and hands the s
   expect(latch.release()).toBe(143);
   expect(signals.listenerCount("SIGINT")).toBe(0);
   expect(signals.listenerCount("SIGTERM")).toBe(0);
+  expect(signals.listenerCount("SIGHUP")).toBe(0);
+  const hangup = latchSignalShutdown(signals, (status) => exits.push(status));
+  signals.emit("SIGHUP");
+  expect(hangup.release()).toBe(129);
+  expect(signals.listenerCount("SIGHUP")).toBe(0);
   const quiet = latchSignalShutdown(signals, (status) => exits.push(status));
   expect(quiet.release()).toBeUndefined();
 });
