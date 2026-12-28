@@ -1,0 +1,62 @@
+name: REA SIGHUP validation
+
+on:
+  push:
+    branches:
+      - ci/rea-sighup
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: SIGHUP regression and static checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      HUSKY: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run all four cancellation regression suites
+        run: |
+          npm run test:run -- \
+            src/server/shutdownRegistration.test.ts \
+            tests/boundary/cli/androidCliCancellation.test.ts \
+            tests/process-global/mainStartupCancellation.test.ts \
+            tests/process-global/referenceSourceCancellation.test.ts \
+            --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/sighup-tests.json"
+          node --input-type=module - "$RUNNER_TEMP/sighup-tests.json" <<'JS'
+          import { readFileSync } from 'node:fs';
+          const report = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+          if (report.success !== true || report.numTotalTestSuites !== 4 ||
+              report.numTotalTests < 33 || report.numPassedTests !== report.numTotalTests ||
+              report.numFailedTests !== 0 || report.numPendingTests !== 0) {
+            throw new Error('All four suites and at least 33 tests must run and pass without skips');
+          }
+          console.log(`Validated ${report.numPassedTests} tests in four suites.`);
+          JS
+      - name: Format and lint changed TypeScript sources
+        run: |
+          files=(
+            src/cli/commandCancellation.ts
+            src/cli/toonOutput.ts
+            src/domain/analysisErrorCore.ts
+            src/main/processShutdown.ts
+            src/server/shutdownRegistration.test.ts
+            tests/boundary/cli/androidCliCancellation.test.ts
+            tests/process-global/mainStartupCancellation.test.ts
+            tests/process-global/referenceSourceCancellation.test.ts
+          )
+          ./node_modules/.bin/oxfmt --check "${files[@]}"
+          ./node_modules/.bin/oxlint "${files[@]}"
+      - name: Application and script typecheck
+        run: npm run typecheck
